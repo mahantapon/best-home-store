@@ -405,10 +405,21 @@ body[data-route="depts"] .wall { margin-top: 14px; }
 .x { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; color: var(--muted); flex: none; }
 .sheet-actions { display: grid; gap: 10px; margin-top: 18px; }
 .sheet-actions.two { grid-template-columns: 1fr 1.4fr; }
-.dpic { position: relative; margin: -22px -22px 16px; aspect-ratio: 1.45 / 1; background: var(--t); color: var(--c); display: grid; place-items: center; overflow: hidden; border-radius: 30px 30px 0 0; }
-.dpic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dpic { position: relative; margin: -22px -22px 16px; aspect-ratio: 1.2 / 1; background: var(--t); color: var(--c); display: grid; place-items: center; overflow: hidden; border-radius: 30px 30px 0 0; }
 .dpic > svg { width: 90px; height: 90px; stroke-width: 1.2; }
-.dpic .x { position: absolute; right: 14px; top: 14px; border: 0; background: rgba(255, 255, 255, .94); }
+.dphoto { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: center / cover no-repeat; cursor: zoom-in; }
+.dphoto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dphoto:focus-visible { outline: 3px solid var(--yellow); outline-offset: -3px; }
+.dclose { position: absolute; z-index: 2; right: 14px; top: 14px; border: 0; background: rgba(255, 255, 255, .94); }
+.photo-view { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(24, 33, 43, .94); cursor: zoom-out; animation: fade .2s; }
+.photo-view img { max-width: 100%; max-height: calc(100dvh - 32px); min-width: 0; border-radius: 16px; animation: zoomin .28s cubic-bezier(.2, .9, .25, 1); }
+.photo-view .x { position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top, 0px)); border: 0; }
+@keyframes zoomin { from { transform: scale(.92); } }
+@media (min-width: 900px) {
+  .sheet:has(.dpic) { width: min(920px, calc(100% - 48px)); display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; align-items: stretch; }
+  .dpic { margin: -22px 0 -22px -22px; aspect-ratio: auto; min-height: min(520px, 84dvh); border-radius: 30px 0 0 30px; }
+  .dinfo { align-self: center; padding: 34px 6px 12px 0; min-width: 0; }
+}
 .dtitle h3 { margin: 0; font-size: 22px; font-weight: 400; line-height: 1.35; }
 .dtitle h3 b { font-weight: 800; white-space: nowrap; margin-left: 4px; }
 .dtitle p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin: 4px 0 18px; font-size: 14.5px; color: var(--ink-2); }

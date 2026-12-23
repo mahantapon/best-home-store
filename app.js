@@ -76,10 +76,11 @@
   const tint = (dept) => { const d = deptOf(dept); return `--c:${d.color};--t:${d.tint}`; };
   const SEED_IMG = Object.fromEntries(SEED.filter((s) => s.img).map((s) => [s.id, s.img]));
   const imgFor = (it) => (it && (it.img || SEED_IMG[it.id])) || '';
-  // รูปย่อใช้รูปตัดพื้นหลัง (images/cut) ส่วนหน้ารายละเอียดใช้รูปถ่ายจริงเต็มใบ
+  // รูปย่อใช้รูปตัดพื้นหลัง (images/cut) ส่วนหน้ารายละเอียดใช้รูปถ่ายจริงแบบละเอียด (images/full, 1600px)
   const cutFor = (src) => src.replace(/^images\/(P\d+)\.jpg$/, 'images/cut/$1.webp');
-  const pic = (it, eager, full) => {
-    const src = full ? imgFor(it) : cutFor(imgFor(it));
+  const fullFor = (src) => src.replace(/^images\/(P\d+\.jpg)$/, 'images/full/$1');
+  const pic = (it, eager) => {
+    const src = cutFor(imgFor(it));
     return src ? `<img src="${esc(src)}" alt="" ${eager ? '' : 'loading="lazy" '}decoding="async">` : catIcon(it && it.cat, it && it.dept);
   };
   const sizeHTML = (s) => esc(s).replace(/ ลด /g, '<span class="lo">ลด</span>');
@@ -696,20 +697,38 @@
     try { await fn(); } catch (e) { toast(e.message, true); btn.disabled = false; btn.innerHTML = html; }
   }
 
+  // ดูรูปเต็มจอ แตะที่ไหนก็ปิด
+  function openPhoto(src, text) {
+    const el = document.createElement('div');
+    el.className = 'photo-view';
+    el.innerHTML = `<img src="${esc(fullFor(src))}" alt="${esc(text)}"><button class="x" aria-label="ปิดรูป">${I.x}</button>`;
+    const close = () => { el.remove(); document.removeEventListener('keydown', onKey, true); $('.dphoto')?.focus(); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    el.addEventListener('click', close);
+    document.addEventListener('keydown', onKey, true);
+    document.body.append(el);
+    $('.x', el).focus();
+  }
+
   function openProduct(id) {
     const it = byId(id); if (!it) return;
     const dm = demandMap();
     const inCart = S.cart[id] || 0;
     const free = it.qty - (dm[id] || 0);
     const logs = S.log.filter((l) => l.id === id).slice(0, 3);
-    openSheet(`<div class="dpic" style="${tint(it.dept)}">${pic(it, true, true)}<button class="x" data-close aria-label="ปิด">${I.x}</button></div>
-      <div class="dtitle"><h3>${esc(it.name)} ${it.size ? `<b>${sizeHTML(it.size)}</b>` : ''}</h3>
+    // รูป 720px รองไว้ข้างหลัง ให้เห็นทันทีระหว่างรอรูปละเอียด
+    const src = imgFor(it);
+    const photo = src ? `<button class="dphoto" data-act="d-zoom" aria-label="ดูรูปเต็มจอ" style="background-image:url('${esc(encodeURI(src))}')"><img src="${esc(fullFor(src))}" alt="${esc(label(it))}"></button>` : pic(it);
+    openSheet(`<button class="x dclose" data-close aria-label="ปิด">${I.x}</button><div class="dpic" style="${tint(it.dept)}">${photo}</div>
+      <div class="dinfo"><div class="dtitle"><h3>${esc(it.name)} ${it.size ? `<b>${sizeHTML(it.size)}</b>` : ''}</h3>
         <p>${it.qty > 0 ? `มี ${fmt(it.qty)} ${esc(it.unit)}` : 'ของหมด'}${dm[id] ? ` · ติดใบเบิกรอจัด ${fmt(dm[id])} · พร้อมเบิก ${fmt(Math.max(0, free))}` : ''}<span>รหัส ${esc(it.id)}</span></p></div>
       <div class="buyrow">${qtyCtl('__d', inCart || 1, 'light')}<button class="btn dark" data-act="d-add">${I.cart}${inCart ? 'อัปเดตตะกร้า' : 'ใส่ตะกร้า'}</button></div>
       ${free <= 0 ? `<div class="note-box">${I.info}<span>ของในคลังไม่พอ — ยังสั่งได้ ใบเบิกจะไปถึงออฟฟิศเพื่อจัดซื้อเพิ่ม</span></div>` : ''}
       ${isOffice() ? `<div class="office-box"><h4>สำหรับออฟฟิศ</h4>
         <div class="row2"><button class="btn sm" data-receive="${esc(id)}">${I.in}รับของเข้า</button><button class="btn sm" data-act="d-adjust">${I.adjust}ปรับยอดนับจริง</button></div>
-        ${logs.length ? `<div class="log" style="margin-top:12px">${logs.map(logRow).join('')}</div>` : ''}</div>` : ''}`, (root) => {
+        ${logs.length ? `<div class="log" style="margin-top:12px">${logs.map(logRow).join('')}</div>` : ''}</div>` : ''}</div>`, (root) => {
+      const zoom = $('[data-act=d-zoom]', root);
+      if (zoom) zoom.addEventListener('click', () => openPhoto(src, label(it)));
       const inp = $('[data-cin]', root);
       $('[data-act=d-add]', root).addEventListener('click', () => {
         setCart(id, inp.value);

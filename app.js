@@ -327,25 +327,24 @@
   }
 
   // ================= product card =================
-  function stockBadge(it) {
+  function stockTxt(it) {
     const st = statusOf(it);
-    const t = st === 'bad' ? 'หมด' : st === 'warn' ? `เหลือ ${fmt(it.qty)}` : `มี ${fmt(it.qty)}`;
-    return `<span class="stock ${st}">${t}</span>`;
+    return `<span class="stock ${st}">${st === 'bad' ? 'หมด' : st === 'warn' ? `เหลือ ${fmt(it.qty)}` : `มี ${fmt(it.qty)}`}</span>`;
   }
   function qtyCtl(id, q, cls = '') {
     return `<div class="qty ${cls}" data-id="${esc(id)}"><button data-cq="-1" aria-label="ลด">${I.minus}</button><input value="${q}" inputmode="numeric" data-cin aria-label="จำนวน"><button data-cq="1" aria-label="เพิ่ม">${I.plus}</button></div>`;
   }
+  // การ์ดสินค้า: ขนาดเป็นตัวเด่น เพราะเป็นสิ่งที่ช่างใช้เลือก
   function prodHTML(it) {
     const q = S.cart[it.id] || 0;
-    const sameAsCat = it.name === it.cat;
-    return `<article class="prod ${q ? 'incart' : ''}" data-id="${esc(it.id)}" style="${tint(it.dept)}">
-      <button class="pimg" data-open="${esc(it.id)}" aria-label="ดู ${esc(label(it))}">${pic(it)}${stockBadge(it)}${q ? `<span class="incart-badge">${I.cart}${q}</span>` : ''}</button>
+    const full = esc(label(it));
+    return `<article class="prod ${statusOf(it) === 'bad' ? 'out' : ''}" data-id="${esc(it.id)}" style="${tint(it.dept)}">
+      <div class="pthumb"><button class="pimg" data-open="${esc(it.id)}" aria-label="ดู ${full}">${pic(it)}</button>
+        ${q ? qtyCtl(it.id, q, 'on') : `<button class="add" data-addcart="${esc(it.id)}" aria-label="ใส่ตะกร้า ${full}" title="ใส่ตะกร้า">${I.plus}</button>`}</div>
       <button class="pbody" data-open="${esc(it.id)}" tabindex="-1">
-        <div class="pcat">${esc(sameAsCat ? it.dept : it.cat)}</div>
-        <div class="pname">${esc(it.name)}</div>
-        ${it.size ? `<span class="psize">${sizeHTML(it.size)}</span>` : ''}
+        <span class="pline"><b>${it.size ? sizeHTML(it.size) : esc(it.name)}</b>${stockTxt(it)}</span>
+        ${it.size ? `<span class="pname">${esc(it.name)}</span>` : ''}
       </button>
-      <div class="pfoot">${q ? qtyCtl(it.id, q) : `<button class="add" data-addcart="${esc(it.id)}">${I.plus}ใส่ตะกร้า</button>`}</div>
     </article>`;
   }
   const emptyBox = (icon, title, sub, extra = '') => `<div class="empty">${icon ? `<div class="ei">${icon}</div>` : ''}<b>${title}</b>${sub ? `<div>${sub}</div>` : ''}${extra}</div>`;
@@ -442,31 +441,22 @@
 
   function pageDept(r) {
     const d = deptOf(r.dept);
-    setTitle(d.key, [[CFG.APP_NAME || 'คลังสินค้า', '#/'], ['หมวดวัสดุ', '#/depts']]);
+    setTitle(d.key);
     if (!S.loaded) return skeleton();
     const arr = itemsIn(d.key);
     const cats = [...new Map(arr.map((i) => [i.cat, 0])).keys()];
-    const low = arr.filter((i) => statusOf(i) !== 'ok').length;
-    const hero = `<p class="dept-sum">${esc(d.desc || '')}${arr.length ? `<span><b>${fmt(arr.reduce((a, b) => a + b.qty, 0))}</b> ชิ้นในคลัง</span><span><b>${low}</b> รายการใกล้หมด</span>` : ''}</p>`;
     if (!arr.length) {
-      return `${hero}<nav class="wall lone">${`<a class="tool" data-tool="${d.icon}" draggable="false" href="#/depts" aria-label="ดูหมวดทั้งหมด">${TOOLS.art(d.icon)}</a>`}</nav>` + emptyBox('', 'ยังไม่มีสินค้าในหมวดนี้', 'ออฟฟิศเพิ่มสินค้าได้จากปุ่มด้านล่าง หรือเพิ่มแถวในชีตแท็บ "คลัง"',
+      return `<p class="dept-sum">${esc(d.desc || '')}</p><nav class="wall lone">${`<a class="tool" data-tool="${d.icon}" draggable="false" href="#/depts" aria-label="ดูหมวดทั้งหมด">${TOOLS.art(d.icon)}</a>`}</nav>` + emptyBox('', 'ยังไม่มีสินค้าในหมวดนี้', 'ออฟฟิศเพิ่มสินค้าได้จากปุ่มด้านล่าง หรือเพิ่มแถวในชีตแท็บ "คลัง"',
         isOffice() ? `<div style="margin-top:16px"><button class="btn dark" data-act="add" data-dept="${esc(d.key)}">${I.plus}เพิ่มสินค้าในหมวดนี้</button></div>` : '');
     }
-    const chip = (key, text, icon, n) => `<a class="chip ${r.cat === key ? 'active' : ''} ${icon ? '' : 'noicon'}" style="--c:${d.color}" href="#/d/${enc(d.key)}${key ? '/' + enc(key) : ''}">${icon ? `<i>${icon}</i>` : ''}${esc(text)} <em>${n}</em></a>`;
-    const chips = chip('', 'ทั้งหมด', '', arr.length) + cats.map((c) => chip(c, c, catIcon(c, d.key), arr.filter((i) => i.cat === c).length)).join('');
-    let body;
-    if (r.cat) {
-      const list = arr.filter((i) => i.cat === r.cat);
-      body = `<div class="grid">${list.map(prodHTML).join('')}</div>`;
-    } else {
-      body = `<div class="grid">${cats.map((c) => {
-        const list = arr.filter((i) => i.cat === c);
-        return `<div class="group-h" style="${tint(d.key)}"><i>${catIcon(c, d.key)}</i>${esc(c)} <small>${list.length} รายการ</small></div>${list.map(prodHTML).join('')}`;
-      }).join('')}</div>`;
-    }
-    return `${hero}<div class="subnav"><div class="chips">${chips}</div></div>
-      <div class="toolbar"><span>${r.cat ? esc(r.cat) + ' · ' : ''}${(r.cat ? arr.filter((i) => i.cat === r.cat) : arr).length} รายการ · แตะรูปเพื่อดูรายละเอียด</span>
-      ${isOffice() ? `<button class="add-btn" data-act="add" data-dept="${esc(d.key)}">${I.plus}เพิ่มสินค้า</button>` : ''}</div>${body}`;
+    const tab = (key, text) => `<a class="type ${r.cat === key ? 'active' : ''}" ${r.cat === key ? 'aria-current="page"' : ''} href="#/d/${enc(d.key)}${key ? '/' + enc(key) : ''}">${esc(text)}</a>`;
+    const head = (title, n, extra = '') => `<div class="list-head"><h2>${esc(title)}</h2><small>${n} รายการ</small>${extra}</div>`;
+    const add = isOffice() ? `<button class="add-btn" data-act="add" data-dept="${esc(d.key)}">${I.plus}เพิ่มสินค้า</button>` : '';
+    const body = (r.cat ? [r.cat] : cats).map((c, k) => {
+      const list = arr.filter((i) => i.cat === c);
+      return `<section class="list">${head(c, list.length, k ? '' : add)}<div class="grid">${list.map(prodHTML).join('')}</div></section>`;
+    }).join('');
+    return `<nav class="types" aria-label="ชนิดสินค้า">${tab('', 'ทั้งหมด')}${cats.map((c) => tab(c, c)).join('')}</nav>${body}`;
   }
 
   function pageSearch() {
@@ -476,7 +466,7 @@
     if (!toks.length) return emptyBox(I.box, 'พิมพ์ชื่อสินค้าที่ต้องการ', 'เช่น ข้องอ 1/2, สามทาง 2, ฝาครอบ');
     const list = S.items.filter((it) => { const h = norm(`${it.dept} ${it.cat} ${it.name} ${it.size} ${it.id}`); return toks.every((t) => h.includes(t)); });
     if (!list.length) return emptyBox(I.box, 'ไม่พบสินค้า', 'ลองพิมพ์คำอื่น หรือเลือกจากหมวดวัสดุ', '<div style="margin-top:14px"><a class="btn sm" href="#/depts">ดูหมวดวัสดุ</a></div>');
-    return `<div class="toolbar"><span>พบ ${list.length} รายการ</span></div><div class="grid">${list.map(prodHTML).join('')}</div>`;
+    return `<div class="list-head"><small>พบ ${list.length} รายการ</small></div><div class="grid">${list.map(prodHTML).join('')}</div>`;
   }
 
   // ---------- cart ----------
@@ -489,7 +479,7 @@
     setTitle('ตะกร้า', [[CFG.APP_NAME || 'คลังสินค้า', '#/']]);
     const ids = Object.keys(S.cart).filter(byId);
     if (!S.loaded) return skeleton(2);
-    if (!ids.length) return emptyBox(I.cart, 'ตะกร้ายังว่าง', 'เลือกสินค้าจากหมวดวัสดุ แล้วกด “ใส่ตะกร้า”', '<div style="margin-top:16px"><a class="btn dark" href="#/depts">เลือกสินค้า</a></div>');
+    if (!ids.length) return emptyBox(I.cart, 'ตะกร้ายังว่าง', 'เลือกสินค้าจากหมวดวัสดุ แล้วกดปุ่ม + ที่รูป', '<div style="margin-top:16px"><a class="btn dark" href="#/depts">เลือกสินค้า</a></div>');
     const dm = demandMap();
     const lines = ids.map((id) => {
       const it = byId(id); const q = S.cart[id]; const free = it.qty - (dm[id] || 0);
@@ -623,6 +613,8 @@
   }
 
   function wirePage(r) {
+    const cur = $('#page .type.active'); // เลื่อนแถบชนิดให้เห็นอันที่เลือกอยู่
+    if (cur) { const bar = cur.parentElement; bar.scrollLeft = cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2; }
     TOOLS.mount($('#page .wall'));
     if (r.name === 'cart') {
       const f = $('#f-order'); if (!f) return;
@@ -674,12 +666,12 @@
     const inCart = S.cart[id] || 0;
     const free = it.qty - (dm[id] || 0);
     const logs = S.log.filter((l) => l.id === id).slice(0, 3);
-    openSheet(`<div class="dpic" style="${tint(it.dept)}">${pic(it, true, true)}${stockBadge(it)}<button class="x" data-close aria-label="ปิด">${I.x}</button></div>
-      <div class="dtitle"><div class="pcat">${esc(it.dept)} · ${esc(it.cat)} · รหัส ${esc(it.id)}</div><h3>${esc(it.name)} ${it.size ? `<span class="psize" style="vertical-align:3px">${sizeHTML(it.size)}</span>` : ''}</h3></div>
-      <div class="facts"><div><b>${fmt(it.qty)}</b><span>คงเหลือ (${esc(it.unit)})</span></div><div><b>${fmt(dm[id] || 0)}</b><span>ติดใบเบิกรอจัด</span></div><div><b>${fmt(Math.max(0, free))}</b><span>พร้อมเบิก</span></div></div>
+    openSheet(`<div class="dpic" style="${tint(it.dept)}">${pic(it, true, true)}<button class="x" data-close aria-label="ปิด">${I.x}</button></div>
+      <div class="dtitle"><h3>${esc(it.name)} ${it.size ? `<b>${sizeHTML(it.size)}</b>` : ''}</h3>
+        <p>${it.qty > 0 ? `มี ${fmt(it.qty)} ${esc(it.unit)}` : 'ของหมด'}${dm[id] ? ` · ติดใบเบิกรอจัด ${fmt(dm[id])} · พร้อมเบิก ${fmt(Math.max(0, free))}` : ''}<span>รหัส ${esc(it.id)}</span></p></div>
       <div class="buyrow">${qtyCtl('__d', inCart || 1, 'light')}<button class="btn dark" data-act="d-add">${I.cart}${inCart ? 'อัปเดตตะกร้า' : 'ใส่ตะกร้า'}</button></div>
       ${free <= 0 ? `<div class="note-box">${I.info}<span>ของในคลังไม่พอ — ยังสั่งได้ ใบเบิกจะไปถึงออฟฟิศเพื่อจัดซื้อเพิ่ม</span></div>` : ''}
-      ${isOffice() ? `<div class="office-box"><h4>${I.office}สำหรับออฟฟิศ</h4>
+      ${isOffice() ? `<div class="office-box"><h4>สำหรับออฟฟิศ</h4>
         <div class="row2"><button class="btn sm" data-receive="${esc(id)}">${I.in}รับของเข้า</button><button class="btn sm" data-act="d-adjust">${I.adjust}ปรับยอดนับจริง</button></div>
         ${logs.length ? `<div class="log" style="margin-top:12px">${logs.map(logRow).join('')}</div>` : ''}</div>` : ''}`, (root) => {
       const inp = $('[data-cin]', root);

@@ -22,6 +22,12 @@
 
 ฟอนต์: LINE Seed Sans TH (SIL OFL 1.1) ใน `fonts/`
 
+## โลโก้และสี
+
+- สีตาม Brand Book best home: เหลือง `#FFD23D`, กรมท่า `#2C3E50`, ครีม `#F5F3EF`, ทองแดง `#D27D52`
+- `logo.js` = โลโก้ best home (รูปทรงและสีเดิม ห้ามแก้ บีบ หรือใส่เงา) + กล่องพัสดุในช่องประตู จำนวนกล่อง 1–3 ใบเพิ่มตามของในตะกร้า
+- แก้โลโก้แล้วรัน `node tools/build-icons.mjs` เพื่อสร้าง `icon.svg`, `icon-180.png`, `icon-512.png` ใหม่
+
 ## ที่เก็บข้อมูลจริง (เชื่อมแล้ว 26 พ.ย. 2569)
 
 - Google Sheet **คลังประปา (ระบบ)** — https://docs.google.com/spreadsheets/d/1il97YFZOG9GbFYqbGHDO_esZ3BQJDZXks6PCSQVahn0/edit

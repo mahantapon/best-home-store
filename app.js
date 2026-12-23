@@ -50,6 +50,7 @@
     repeat: sv('<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>'),
   };
   I.new = I.in;
+  const LOGO = window.BH_LOGO;
   const DICON = {
     drop: sv('<path d="M12 3s6.5 6.6 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 9.6 12 3 12 3z"/><path d="M9 14.5a3 3 0 0 0 3 3"/>'),
     bolt: sv('<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>'),
@@ -69,7 +70,7 @@
     'แคลมป์ & กิ๊บ': '<circle cx="12" cy="12.5" r="5"/><path d="M3 12.5h4M17 12.5h4M3 10v5M21 10v5"/>',
     'ฝาครอบ': '<path d="M3 12h9"/><path d="M12 7h5a4 4 0 0 1 4 4v2a4 4 0 0 1-4 4h-5z"/>',
   };
-  const deptOf = (key) => DEPTS.find((d) => d.key === key) || { key, color: '#6b4ff6', tint: '#efebff', icon: 'box', desc: '' };
+  const deptOf = (key) => DEPTS.find((d) => d.key === key) || { key, color: '#2C3E50', tint: '#F5F3EF', icon: 'box', desc: '' };
   const deptIcon = (key) => DICON[deptOf(key).icon] || I.box;
   const catIcon = (cat, dept) => (CICON[cat] ? sv(CICON[cat]) : deptIcon(dept));
   const tint = (dept) => { const d = deptOf(dept); return `--c:${d.color};--t:${d.tint}`; };
@@ -188,6 +189,8 @@
     q: '', ordTab: 'pending', ordMine: null, buyTab: 'need', hKind: 'all', hq: '',
   };
   const me = () => store.get('me', '');
+  // ตัวอักษรในวงกลม: ข้ามสระหน้า (เก้า → ก)
+  const initial = (n) => (String(n || '').replace(/^ช่าง/, '').match(/[ก-ฮA-Za-z0-9]/) || ['?'])[0].toUpperCase();
   const role = () => store.get('role', '');
   const isOffice = () => role() === 'office';
   const byId = (id) => S.items.find((i) => i.id === id);
@@ -250,6 +253,7 @@
   const go = (h) => { if (location.hash !== h) location.hash = h; else render(); };
 
   // ================= chrome (sidebar, topbar, tabs, cartbar) =================
+  let lastBoxes = null; // จำนวนกล่องในโลโก้รอบก่อน ใช้รู้ว่ากล่องไหนเพิ่งเพิ่ม
   function renderChrome() {
     const r = route();
     const pend = isOffice() ? pendingOrders().length : myOrders().filter((o) => o.status === 'pending').length;
@@ -257,14 +261,19 @@
     const nCart = cartCount();
     const cnt = (n, hot) => (n ? `<span class="count ${hot ? 'hot' : ''}">${fmt(n)}</span>` : '');
     const nav = (href, icon, text, active, extra = '') => `<a class="nav-item ${active ? 'active' : ''}" href="${href}">${icon}<span>${text}</span>${extra}</a>`;
-    const deptLinks = DEPTS.map((d) => {
+    const deptLink = (d) => {
       const n = itemsIn(d.key).length;
       const active = r.name === 'dept' && r.dept === d.key;
-      return `<a class="nav-item dept-link ${n ? '' : 'soon'} ${active ? 'active' : ''}" style="${tint(d.key)}" href="#/d/${enc(d.key)}"><i>${deptIcon(d.key)}</i><span>${esc(d.key)}</span>${n ? cnt(n) : '<span class="soon-tag">เร็ว ๆ นี้</span>'}</a>`;
-    }).join('');
+      return `<a class="nav-item dept-link ${n ? '' : 'soon'} ${active ? 'active' : ''}" style="${tint(d.key)}" href="#/d/${enc(d.key)}"><i>${deptIcon(d.key)}</i><span>${esc(d.key)}</span>${n ? cnt(n) : ''}</a>`;
+    };
+    // ตอนยังโหลดไม่เสร็จให้โชว์เป็นรายการเดียว จะได้ไม่กระโดดย้ายกลุ่ม
+    const ready = S.loaded ? DEPTS.filter((d) => itemsIn(d.key).length) : DEPTS;
+    const soon = S.loaded ? DEPTS.filter((d) => !itemsIn(d.key).length) : [];
+    const deptLinks = ready.map(deptLink).join('') + (soon.length ? `<div class="nav-label">เร็ว ๆ นี้</div>${soon.map(deptLink).join('')}` : '');
+    const boxes = Math.min(3, 1 + nCart), dropFrom = lastBoxes != null && boxes > lastBoxes ? lastBoxes : null;
+    lastBoxes = boxes;
     $('#side').innerHTML = `
-      <a class="brand" href="#/"><img src="icon.svg" alt=""><div><b>${esc(CFG.BRAND || 'best home')}</b><span>${esc(CFG.APP_NAME || 'คลังสินค้า')} · ${esc(CFG.STORE_NAME || '')}</span></div></a>
-      <div class="nav-label">เมนู</div>
+      <a class="brand" href="#/" title="${esc(CFG.STORE_NAME || '')}">${LOGO.logo(boxes, dropFrom)}<div><b class="wordmark">${esc(CFG.BRAND || 'best home')}</b><span>${esc(CFG.APP_NAME || 'คลังสินค้า')}</span></div></a>
       ${nav('#/', I.home, 'หน้าแรก', r.name === 'home')}
       ${nav('#/cart', I.cart, 'ตะกร้า', r.name === 'cart', cnt(nCart))}
       ${nav('#/orders', I.list, isOffice() ? 'ใบเบิกทั้งหมด' : 'ใบเบิกของฉัน', r.name === 'orders', cnt(pend, isOffice()))}
@@ -274,11 +283,12 @@
       <div class="nav-label">หมวดวัสดุ</div>
       ${deptLinks}
       <button class="me-card" data-act="profile">
-        <span class="avatar ${isOffice() ? 'office' : ''}">${esc([...(me() || '?').replace(/^ช่าง/, '')][0] || '?')}</span>
+        <span class="avatar ${isOffice() ? 'office' : ''}">${esc(initial(me()))}</span>
         <div><b>${esc(me() || 'ตั้งชื่อผู้ใช้')}</b><span>${isOffice() ? 'ออฟฟิศ / จัดซื้อ' : role() === 'site' ? 'โฟร์แมน / หน้างาน' : 'ยังไม่ได้เลือกบทบาท'}</span></div>
         ${I.right}
       </button>`;
 
+    $('#mbrand').innerHTML = LOGO.logo(boxes, dropFrom);
     $('#topcart').innerHTML = `${I.cart}<span>ตะกร้า</span><span class="n">${nCart || ''}</span>`;
 
     const tab = (href, icon, text, active, badge) => `<a class="tab ${active ? 'active' : ''}" href="${href}">${icon}<span>${text}</span>${badge ? `<span class="badge">${badge}</span>` : ''}</a>`;
@@ -290,7 +300,7 @@
       ${isOffice() ? tab('#/buy', I.buy, 'จัดซื้อ', r.name === 'buy' || r.name === 'history', nBuy) : `<button class="tab" data-act="profile">${I.user}<span>ฉัน</span></button>`}`;
 
     const cb = $('#cartbar');
-    if (nCart && ['home', 'dept', 'search', 'depts'].includes(r.name)) {
+    if (nCart && ['dept', 'search'].includes(r.name)) {
       const ids = Object.keys(S.cart);
       cb.hidden = false;
       cb.innerHTML = `<span class="stack">${ids.slice(0, 3).map((id) => `<span>${pic(byId(id), true)}</span>`).join('')}</span>
@@ -368,61 +378,64 @@
     return { list: ranked.concat(rest).slice(0, 12), real: ranked.length > 0 };
   }
 
+  const soonChips = (arr) => `<div class="soon-row">${arr.map((d) => `<a class="soon-chip" href="#/d/${enc(d.key)}">${deptIcon(d.key)}${esc(d.key)}</a>`).join('')}</div>`;
+
+  // แถวเลือกตามชนิดของหมวดที่มีของแล้ว (รูปจริง 1 รูปต่อชนิด)
+  function catRow(d) {
+    const arr = itemsIn(d.key);
+    const cats = [...new Set(arr.map((i) => i.cat))];
+    return `<section class="sec">
+      <div class="sec-head"><h2>${esc(d.key)}</h2><a href="#/d/${enc(d.key)}">ดูทั้งหมด ${arr.length} รายการ</a></div>
+      <div class="cats" style="${tint(d.key)}">${cats.map((c) => {
+        const list = arr.filter((i) => i.cat === c);
+        const it = list.find((i) => imgFor(i) && i.name === c) || list.find(imgFor) || list[0];
+        return `<a class="cat" href="#/d/${enc(d.key)}/${enc(c)}"><span class="cimg">${pic(it, true)}</span><b>${esc(c)}</b><small>${list.length} รายการ</small></a>`;
+      }).join('')}</div></section>`;
+  }
+
+  let sceneShown = false; // เล่นแอนิเมชันวางกล่องครั้งเดียวต่อการเปิดเว็บ
   function pageHome() {
-    setTitle('หน้าแรก', [[CFG.BRAND || 'best home'], [CFG.APP_NAME || 'คลังสินค้า']]);
-    if (!S.loaded) return skeleton();
+    setTitle('หน้าแรก');
+    $('#ttl').innerHTML = `<div class="crumb"><span>${esc(dateFmt.format(new Date()))}</span></div><h1>สวัสดี${me() ? ` ${esc(me())}` : 'ครับ'}</h1>`;
     const office = isOffice();
     const pend = pendingOrders();
     const mine = myOrders();
-    const outToday = S.log.filter((l) => l.kind === 'out' && sameDay(new Date(l.t), new Date())).reduce((a, l) => a - l.delta, 0);
-    const kpi = (cls, href, icon, n, label, small) => `<a class="kpi ${cls}" href="${href}"><i>${icon}</i><div><b>${fmt(n)}</b><span>${label}</span><small>${small}</small></div></a>`;
-    const kpis = office
-      ? kpi('a', '#/orders', I.list, pend.length, 'ใบเบิกรอจัด', 'กดเพื่อจ่ายของ') + kpi('b', '#/buy', I.buy, toBuy().length, 'ต้องสั่งซื้อ', 'ของน้อย/ไม่พอจ่าย') + kpi('c', '#/history', I.out, outToday, 'จ่ายออกวันนี้', 'ชิ้น')
-      : kpi('b', '#/cart', I.cart, cartCount(), 'ในตะกร้า', `${fmt(cartPcs())} ชิ้น`) + kpi('a', '#/orders', I.list, mine.filter((o) => o.status === 'pending').length, 'ใบเบิกรอจัด', 'ของฉัน') + kpi('c', '#/depts', I.box, S.items.filter((i) => i.qty > 0).length, 'สินค้าพร้อมเบิก', 'รายการ');
+    const n = (v) => (S.loaded ? fmt(v) : '–');
+    const outToday = S.log.filter((l) => l.kind === 'out' && sameDay(new Date(l.t), new Date())).reduce((x, l) => x - l.delta, 0);
+    const stat = (href, v, text, hot) => `<a class="stat" href="${href}"><b class="${hot && S.loaded && v ? 'hot' : ''}">${n(v)}</b><span>${text}</span>${I.right}</a>`;
+    const minePend = mine.filter((o) => o.status === 'pending').length;
+    const stats = office
+      ? stat('#/orders', pend.length, 'ใบเบิกรอจัด', true) + stat('#/buy', toBuy().length, 'รายการต้องสั่งซื้อ') + stat('#/history', outToday, 'ชิ้นที่จ่ายออกวันนี้')
+      : stat('#/orders', minePend, 'ใบเบิกของฉันที่รอจัด', true) + stat('#/cart', cartCount(), 'รายการในตะกร้า') + stat('#/depts', S.items.filter((i) => i.qty > 0).length, 'รายการพร้อมเบิก');
 
-    const deptCards = DEPTS.map((d) => {
-      const arr = itemsIn(d.key);
-      const thumbs = arr.filter(imgFor).slice(0, 3);
-      return `<a class="dept ${arr.length ? '' : 'soon'}" style="${tint(d.key)}" href="#/d/${enc(d.key)}">
-        <span class="di">${deptIcon(d.key)}</span>
-        ${thumbs.length ? `<span class="thumbs">${thumbs.map((t) => `<img src="${esc(imgFor(t))}" alt="" loading="lazy">`).join('')}</span>` : ''}
-        <div><b>${esc(d.key)}</b><p>${esc(d.desc || '')}</p></div>
-        <div class="dfoot">${arr.length ? `<span class="pill brand" style="background:var(--t);color:var(--c)">${arr.length} รายการ</span>` : '<span class="pill grey">เร็ว ๆ นี้</span>'}<span class="go">${I.right}</span></div>
-      </a>`;
-    }).join('');
-
-    const pop = popular();
-    const recentOrders = (office ? pend : mine).slice(0, 3);
-    return `
-      <section class="hello">
-        <div class="hello-card">
-          <div><small>${esc(dateFmt.format(new Date()))} · ${esc(CFG.STORE_NAME || '')}</small>
-          <h2>สวัสดี${me() ? `, ${esc(me())}` : 'ครับ'}</h2></div>
-          <button class="role" data-act="profile">${office ? I.office : I.helmet}${office ? 'ออฟฟิศ / จัดซื้อ' : role() === 'site' ? 'โฟร์แมน / หน้างาน' : 'เลือกบทบาท'} · เปลี่ยน</button>
+    const hero = `<section class="hero">
+        <div class="hero-t">
+          <h2>วันนี้ต้องใช้<br>วัสดุอะไร</h2>
+          <label class="hero-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="heroq" type="search" inputmode="search" placeholder="ค้นหา เช่น ข้องอ 1/2, สามทาง" autocomplete="off" aria-label="ค้นหาสินค้า"></label>
         </div>
-        <div class="kpis">${kpis}</div>
+        ${LOGO.scene(S.loaded && !sceneShown)}
       </section>
-      <section class="sec">
-        <div class="sec-head"><h2>หมวดวัสดุ</h2><span class="muted" style="font-size:13px">${S.items.length} รายการในคลัง</span></div>
-        <div class="depts">${deptCards}</div>
-      </section>
-      <section class="sec">
-        <div class="sec-head"><h2>${pop.real ? 'เบิกบ่อย' : 'สินค้าแนะนำ'}</h2><a href="#/d/${enc(DEPTS[0].key)}">ดูทั้งหมด</a></div>
-        <div class="hscroll">${pop.list.map(prodHTML).join('')}</div>
-      </section>
-      ${recentOrders.length ? `<section class="sec">
-        <div class="sec-head"><h2>${office ? 'ใบเบิกรอจัด' : 'ใบเบิกล่าสุดของฉัน'}</h2><a href="#/orders">ดูทั้งหมด</a></div>
-        <div class="orders">${recentOrders.map(orderCard).join('')}</div>
-      </section>` : ''}`;
+      <nav class="stats" aria-label="สรุปวันนี้">${stats}</nav>`;
+    if (S.loaded) sceneShown = true;
+    if (!S.loaded) return `${hero}<section class="sec"><div class="skel" style="min-height:180px"></div></section>`;
+
+    const recent = (office ? pend : mine).slice(0, 3);
+    const pop = popular();
+    const soon = DEPTS.filter((d) => !itemsIn(d.key).length);
+    return `${hero}
+      ${recent.length ? `<section class="sec"><div class="sec-head"><h2>${office ? 'ใบเบิกรอจัด' : 'ใบเบิกล่าสุดของฉัน'}</h2><a href="#/orders">ดูทั้งหมด</a></div><div class="orders">${recent.map(orderCard).join('')}</div></section>` : ''}
+      ${DEPTS.filter((d) => itemsIn(d.key).length).map(catRow).join('')}
+      ${pop.list.length ? `<section class="sec"><div class="sec-head"><h2>${pop.real ? 'เบิกบ่อย' : 'สินค้าแนะนำ'}</h2></div><div class="frow">${pop.list.slice(0, 10).map(prodHTML).join('')}</div></section>` : ''}
+      ${soon.length ? `<section class="sec"><div class="sec-head"><h2>หมวดที่กำลังจะเพิ่ม</h2></div>${soonChips(soon)}</section>` : ''}`;
   }
 
   function pageDepts() {
     setTitle('หมวดสินค้า', [[CFG.APP_NAME || 'คลังสินค้า', '#/']]);
-    return `<div class="depts">${DEPTS.map((d) => {
-      const n = itemsIn(d.key).length;
-      return `<a class="dept ${n ? '' : 'soon'}" style="${tint(d.key)}" href="#/d/${enc(d.key)}"><span class="di">${deptIcon(d.key)}</span><div><b>${esc(d.key)}</b><p>${esc(d.desc || '')}</p></div>
-        <div class="dfoot">${n ? `<span class="pill" style="background:var(--t);color:var(--c)">${n} รายการ</span>` : '<span class="pill grey">เร็ว ๆ นี้</span>'}<span class="go">${I.right}</span></div></a>`;
-    }).join('')}</div>`;
+    if (!S.loaded) return skeleton(2);
+    const soon = DEPTS.filter((d) => !itemsIn(d.key).length);
+    return DEPTS.filter((d) => itemsIn(d.key).length).map(catRow).join('')
+      + (soon.length ? `<section class="sec"><div class="sec-head"><h2>หมวดที่กำลังจะเพิ่ม</h2></div>${soonChips(soon)}</section>` : '');
   }
 
   function pageDept(r) {
@@ -936,6 +949,14 @@
     S.q = q.value;
     if (S.q && route().name !== 'search') location.hash = '#/search';
     else render();
+  });
+  // ช่องค้นหาใหญ่หน้าแรก: พิมพ์แล้วพาไปหน้าค้นหา โดยย้ายเคอร์เซอร์ไปช่องบนให้พิมพ์ต่อได้เลย
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'heroq' || !e.target.value) return;
+    q.value = S.q = e.target.value;
+    location.hash = '#/search';
+    render();
+    q.focus(); q.setSelectionRange(q.value.length, q.value.length);
   });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { q.blur(); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wrap.hidden) closeSheet(); });

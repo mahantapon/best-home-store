@@ -274,8 +274,14 @@
     const deptLinks = ready.map(deptLink).join('') + (soon.length ? nav('#/depts', I.grid, 'หมวดทั้งหมด', r.name === 'depts') : '');
     const pcs = cartPcs(), spin = lastCart != null && pcs > lastCart;
     lastCart = pcs;
-    $('#side').innerHTML = `
-      <a class="brand" href="#/" title="${esc(CFG.STORE_NAME || '')}">${LOGO.logo(spin)}<div><b class="wordmark">${esc(CFG.BRAND || 'best home')}</b><span>${esc(CFG.APP_NAME || 'คลังสินค้า')}</span></div></a>
+    // โลโก้สร้างครั้งเดียว ไม่วาดซ้ำทุกครั้งที่เปลี่ยนหน้า จังหวะขยับจะได้ไม่สะดุด
+    if (!$('#brand').innerHTML) {
+      $('#brand').innerHTML = `${LOGO.logo3d()}<b class="wordmark">${esc(CFG.BRAND || 'best home')}</b><span class="appname">${esc(CFG.APP_NAME || 'คลังสินค้า')}</span>`;
+      $('#mbrand').innerHTML = LOGO.logo3d();
+      $('#brand').addEventListener('mouseenter', () => LOGO.cheer($('#brand .logo3d')));
+    }
+    if (spin) { LOGO.cheer($('#brand .logo3d')); LOGO.cheer($('#mbrand .logo3d')); }
+    $('#nav').innerHTML = `
       ${nav('#/', I.home, 'หน้าแรก', r.name === 'home')}
       ${nav('#/cart', I.cart, 'ตะกร้า', r.name === 'cart', cnt(nCart))}
       ${nav('#/orders', I.list, isOffice() ? 'ใบเบิกทั้งหมด' : 'ใบเบิกของฉัน', r.name === 'orders', cnt(pend, isOffice()))}
@@ -290,7 +296,6 @@
         ${I.right}
       </button>`;
 
-    $('#mbrand').innerHTML = LOGO.logo(spin);
     $('#topcart').innerHTML = `${I.cart}<span>ตะกร้า</span><span class="n">${nCart || ''}</span>`;
 
     const tab = (href, icon, text, active, badge) => `<a class="tab ${active ? 'active' : ''}" href="${href}">${icon}<span>${text}</span>${badge ? `<span class="badge">${badge}</span>` : ''}</a>`;

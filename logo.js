@@ -1,4 +1,4 @@
-// โลโก้คลังสินค้า best home
+// โลโก้คลังสินค้า best home (logo3d = ตัวที่ใช้บนเว็บ, mark/nut = แบบแบนสำหรับ icon.svg)
 // ตัวโลโก้ (สองชิ้นสีเหลือง) ถอดพิกัดจาก Brand Book "Main Logo 01" ตรงสัดส่วนและสี #FFD23D — ห้ามแก้รูปทรง/สี/ใส่เงา
 // กิมมิก = หัวน็อตที่พอดีกับช่องใต้หลังคา มองเป็นบ้านก็ได้ เป็นปากประแจก็ได้ — หมุนทีละ 60° (วนต่อกันสนิทเพราะเป็นหกเหลี่ยม)
 (function (root) {
@@ -17,8 +17,15 @@
     });
     return `<path class="nut" fill="${color}" stroke="${color}" stroke-width="22" stroke-linejoin="round" fill-rule="evenodd" d="M${p.join('L')}ZM${cx + hole} ${cy}a${hole} ${hole} 0 1 0 ${-2 * hole} 0a${hole} ${hole} 0 1 0 ${2 * hole} 0Z"/>`;
   }
-  const logo = (spin) => `<svg class="bh-logo ${spin ? 'spin' : ''}" viewBox="0 0 609 897" aria-hidden="true">${mark()}${nut()}</svg>`;
 
-  const api = { logo, mark, nut };
+  // โลโก้ 3 มิติ: รูปซ้อนกันทีละชั้น (เรนเดอร์จาก tools/logo3d.py) ค้อนเคาะ น็อตหมุน หมวกขยับ — จังหวะอยู่ใน styles.css
+  const V = '?v=2', img = (k) => `<img class="l-${k}" src="images/logo/${k}.webp${V}" alt="" draggable="false">`;
+  const logo3d = () => `<span class="logo3d" aria-hidden="true">${['ticks', 'hammer', 'box', 'hat', 'cord', 'mark'].map(img).join('')}<i class="l-nut"></i></span>`;
+  // เล่นท่าเคาะค้อนทันที (ตอนใส่ของในตะกร้า / เอาเมาส์ชี้) = เลื่อนทุกชั้นไปช่วงเริ่มเคาะพร้อมกัน
+  function cheer(el) {
+    if (el && el.getAnimations) for (const a of el.getAnimations({ subtree: true })) a.currentTime = 480;
+  }
+
+  const api = { logo3d, cheer, mark, nut };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BH_LOGO = api;
 })(typeof window !== 'undefined' ? window : globalThis);

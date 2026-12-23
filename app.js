@@ -390,6 +390,9 @@
     return `<a class="tool ${S.loaded && !n ? 'soon' : ''}" data-tool="${d.icon}" draggable="false" href="#/d/${enc(d.key)}">${TOOLS.art(d.icon)}<b>${esc(d.key)}</b><small>${!S.loaded ? '&nbsp;' : n ? `${n} รายการ` : 'เร็ว ๆ นี้'}</small></a>`;
   }).join('')}</nav>`;
 
+  // รูปหน้าปกของแต่ละชนิด
+  const coverOf = (list, c) => list.find((i) => i.id === (CFG.COVERS || {})[c]) || list.find((i) => imgFor(i) && i.name === c) || list.find(imgFor) || list[0];
+
   // แถวเลือกตามชนิดของหมวดที่มีของแล้ว (รูปจริง 1 รูปต่อชนิด)
   function catRow(d) {
     const arr = itemsIn(d.key);
@@ -398,7 +401,7 @@
       <div class="sec-head"><h2>${esc(d.key)}</h2><a href="#/d/${enc(d.key)}">ดูทั้งหมด ${arr.length} รายการ</a></div>
       <div class="cats" style="${tint(d.key)}">${cats.map((c) => {
         const list = arr.filter((i) => i.cat === c);
-        const it = list.find((i) => i.id === (CFG.COVERS || {})[c]) || list.find((i) => imgFor(i) && i.name === c) || list.find(imgFor) || list[0];
+        const it = coverOf(list, c);
         return `<a class="cat" href="#/d/${enc(d.key)}/${enc(c)}"><span class="cimg">${pic(it, true)}</span><b>${esc(c)}</b><small>${list.length} รายการ</small></a>`;
       }).join('')}</div></section>`;
   }
@@ -449,14 +452,18 @@
       return `<p class="dept-sum">${esc(d.desc || '')}</p><nav class="wall lone">${`<a class="tool" data-tool="${d.icon}" draggable="false" href="#/depts" aria-label="ดูหมวดทั้งหมด">${TOOLS.art(d.icon)}</a>`}</nav>` + emptyBox('', 'ยังไม่มีสินค้าในหมวดนี้', 'ออฟฟิศเพิ่มสินค้าได้จากปุ่มด้านล่าง หรือเพิ่มแถวในชีตแท็บ "คลัง"',
         isOffice() ? `<div style="margin-top:16px"><button class="btn dark" data-act="add" data-dept="${esc(d.key)}">${I.plus}เพิ่มสินค้าในหมวดนี้</button></div>` : '');
     }
-    const tab = (key, text) => `<a class="type ${r.cat === key ? 'active' : ''}" ${r.cat === key ? 'aria-current="page"' : ''} href="#/d/${enc(d.key)}${key ? '/' + enc(key) : ''}">${esc(text)}</a>`;
+    const tab = (key, text) => {
+      const on = r.cat === key;
+      const thumb = on ? `<i class="type-pic">${key ? pic(coverOf(arr.filter((i) => i.cat === key), key), true) : I.grid}</i>` : '';
+      return `<a class="type ${on ? 'active' : ''}" data-type="${esc(key)}" ${on ? 'aria-current="page"' : ''} href="#/d/${enc(d.key)}${key ? '/' + enc(key) : ''}"><span class="type-bg"></span><span class="type-tx">${thumb}${esc(text)}</span></a>`;
+    };
     const head = (title, n, extra = '') => `<div class="list-head"><h2>${esc(title)}</h2><small>${n} รายการ</small>${extra}</div>`;
     const add = isOffice() ? `<button class="add-btn" data-act="add" data-dept="${esc(d.key)}">${I.plus}เพิ่มสินค้า</button>` : '';
     const body = (r.cat ? [r.cat] : cats).map((c, k) => {
       const list = arr.filter((i) => i.cat === c);
       return `<section class="list">${head(c, list.length, k ? '' : add)}<div class="grid">${list.map(prodHTML).join('')}</div></section>`;
     }).join('');
-    return `<nav class="types" aria-label="ชนิดสินค้า">${tab('', 'ทั้งหมด')}${cats.map((c) => tab(c, c)).join('')}</nav>${body}`;
+    return `<nav class="types" aria-label="ชนิดสินค้า">${tab('', 'ทั้งหมด')}${cats.map((c) => tab(c, c)).join('')}<span class="type-ind" aria-hidden="true"></span></nav>${body}`;
   }
 
   function pageSearch() {
@@ -612,9 +619,38 @@
     if (r.name === 'orders' && r.id) openOrder(r.id, true);
   }
 
+  // ปุ่มชนิดสินค้า: แถบเหลืองเลื่อนจากปุ่มเดิมไปปุ่มใหม่
+  // หน้าถูกวาดใหม่ทุกครั้งที่กด จึงจำตำแหน่งปุ่มรอบก่อนไว้เทียบ
+  let lastTypes = null;
+  function wireTypes(r) {
+    const bar = $('#page .types'), cur = bar && $('.type.active', bar);
+    if (!cur) { lastTypes = null; return; }
+    const els = $$('.type', bar), ind = $('.type-ind', bar), pos = {};
+    for (const el of els) pos[el.dataset.type] = { x: el.offsetLeft, w: el.offsetWidth };
+    const now = pos[r.cat];
+    ind.style.left = now.x + 'px'; ind.style.width = now.w + 'px';
+
+    const prev = lastTypes && lastTypes.dept === r.dept ? lastTypes : null;
+    const from = prev && prev.cat !== r.cat ? prev.pos[prev.cat] : null;
+    const center = now.x - (bar.clientWidth - now.w) / 2;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    bar.scrollLeft = prev && (!from || !still) ? prev.scroll : center;
+    const mem = lastTypes = { dept: r.dept, cat: r.cat, pos, scroll: bar.scrollLeft };
+    bar.addEventListener('scroll', () => { mem.scroll = bar.scrollLeft; }, { passive: true });
+    if (!from || still) return;
+
+    bar.scrollTo({ left: center, behavior: 'smooth' });
+    ind.animate([{ left: from.x + 'px', width: from.w + 'px' }, { left: now.x + 'px', width: now.w + 'px' }], { duration: 460, easing: 'cubic-bezier(.3, 1.35, .5, 1)' });
+    for (const el of els) {
+      const p = prev.pos[el.dataset.type], dx = p ? p.x - pos[el.dataset.type].x : 0;
+      if (dx) for (const part of el.children) part.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    }
+    $('.type-pic', cur).animate([{ transform: 'scale(0) rotate(-140deg)' }, { transform: 'none' }], { duration: 520, delay: 90, easing: 'cubic-bezier(.3, 1.6, .5, 1)', fill: 'backwards' });
+    $$('#page .prod').slice(0, 12).forEach((el, k) => el.animate([{ opacity: 0.2, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: k * 28, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' }));
+  }
+
   function wirePage(r) {
-    const cur = $('#page .type.active'); // เลื่อนแถบชนิดให้เห็นอันที่เลือกอยู่
-    if (cur) { const bar = cur.parentElement; bar.scrollLeft = cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2; }
+    wireTypes(r);
     TOOLS.mount($('#page .wall'));
     if (r.name === 'cart') {
       const f = $('#f-order'); if (!f) return;

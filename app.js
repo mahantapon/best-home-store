@@ -718,7 +718,7 @@
     const logs = S.log.filter((l) => l.id === id).slice(0, 3);
     // รูป 720px รองไว้ข้างหลัง ให้เห็นทันทีระหว่างรอรูปละเอียด
     const src = imgFor(it);
-    const photo = src ? `<button class="dphoto" data-act="d-zoom" aria-label="ดูรูปเต็มจอ" style="background-image:url('${esc(encodeURI(src))}')"><img src="${esc(fullFor(src))}" alt="${esc(label(it))}"></button>` : pic(it);
+    const photo = src ? `<button class="dphoto" data-act="d-zoom" aria-label="ดูรูปเต็มจอ" style="--ar:${(window.PHOTO_AR || {})[(src.match(/^images\/(P\d+)\.jpg$/) || [])[1]] || 1};background-image:url('${esc(encodeURI(src))}')"><img src="${esc(fullFor(src))}" alt="${esc(label(it))}"></button>` : pic(it);
     openSheet(`<button class="x dclose" data-close aria-label="ปิด">${I.x}</button><div class="dpic" style="${tint(it.dept)}">${photo}</div>
       <div class="dinfo"><div class="dtitle"><h3>${esc(it.name)} ${it.size ? `<b>${sizeHTML(it.size)}</b>` : ''}</h3>
         <p>${it.qty > 0 ? `มี ${fmt(it.qty)} ${esc(it.unit)}` : 'ของหมด'}${dm[id] ? ` · ติดใบเบิกรอจัด ${fmt(dm[id])} · พร้อมเบิก ${fmt(Math.max(0, free))}` : ''}<span>รหัส ${esc(it.id)}</span></p></div>
@@ -728,7 +728,11 @@
         <div class="row2"><button class="btn sm" data-receive="${esc(id)}">${I.in}รับของเข้า</button><button class="btn sm" data-act="d-adjust">${I.adjust}ปรับยอดนับจริง</button></div>
         ${logs.length ? `<div class="log" style="margin-top:12px">${logs.map(logRow).join('')}</div>` : ''}</div>` : ''}</div>`, (root) => {
       const zoom = $('[data-act=d-zoom]', root);
-      if (zoom) zoom.addEventListener('click', () => openPhoto(src, label(it)));
+      if (zoom) {
+        zoom.addEventListener('click', () => openPhoto(src, label(it)));
+        const im = $('img', zoom), fit = () => { if (im.naturalWidth) zoom.style.setProperty('--ar', im.naturalWidth / im.naturalHeight); };
+        im.addEventListener('load', fit); fit();
+      }
       const inp = $('[data-cin]', root);
       $('[data-act=d-add]', root).addEventListener('click', () => {
         setCart(id, inp.value);

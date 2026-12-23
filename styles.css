@@ -405,10 +405,11 @@ body[data-route="depts"] .wall { margin-top: 14px; }
 .x { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; color: var(--muted); flex: none; }
 .sheet-actions { display: grid; gap: 10px; margin-top: 18px; }
 .sheet-actions.two { grid-template-columns: 1fr 1.4fr; }
-.dpic { position: relative; margin: -22px -22px 16px; aspect-ratio: 1.2 / 1; background: var(--t); color: var(--c); display: grid; place-items: center; overflow: hidden; border-radius: 30px 30px 0 0; }
-.dpic > svg { width: 90px; height: 90px; stroke-width: 1.2; }
-.dphoto { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: center / cover no-repeat; cursor: zoom-in; }
-.dphoto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* กรอบรูปใช้สัดส่วนของรูปจริง (--ar) จึงเห็นทั้งใบ ไม่ถูกตัดขอบ; --ph = สูงสุดที่ให้ได้ */
+.dpic { --ph: 46dvh; display: grid; place-items: center; margin-bottom: 16px; color: var(--c); }
+.dpic > svg { width: 100%; height: 220px; padding: 60px; stroke-width: 1.2; border-radius: 20px; background: var(--t); }
+.dphoto { display: block; width: min(100%, var(--ph) * var(--ar)); aspect-ratio: var(--ar); padding: 0; border: 0; border-radius: 20px; overflow: hidden; background: center / 100% 100% no-repeat; cursor: zoom-in; }
+.dphoto img { display: block; width: 100%; height: 100%; }
 .dphoto:focus-visible { outline: 3px solid var(--yellow); outline-offset: -3px; }
 .dclose { position: absolute; z-index: 2; right: 14px; top: 14px; border: 0; background: rgba(255, 255, 255, .94); }
 .photo-view { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgba(24, 33, 43, .94); cursor: zoom-out; animation: fade .2s; }
@@ -416,9 +417,11 @@ body[data-route="depts"] .wall { margin-top: 14px; }
 .photo-view .x { position: absolute; right: 16px; top: calc(16px + env(safe-area-inset-top, 0px)); border: 0; }
 @keyframes zoomin { from { transform: scale(.92); } }
 @media (min-width: 900px) {
-  .sheet:has(.dpic) { width: min(920px, calc(100% - 48px)); display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; align-items: stretch; }
-  .dpic { margin: -22px 0 -22px -22px; aspect-ratio: auto; min-height: min(520px, 84dvh); border-radius: 30px 0 0 30px; }
-  .dinfo { align-self: center; padding: 34px 6px 12px 0; min-width: 0; }
+  .sheet:has(.dpic) { width: fit-content; max-width: calc(100% - 48px); display: grid; grid-template-columns: auto 370px; gap: 0 30px; align-items: center; }
+  .dpic { --ph: min(600px, 90dvh - 44px); margin: 0; }
+  .dpic > svg { width: 380px; height: 380px; padding: 120px; }
+  .dphoto { width: min(560px, var(--ph) * var(--ar), 100vw - 520px); }
+  .dinfo { padding: 40px 8px 12px 0; min-width: 0; }
 }
 .dtitle h3 { margin: 0; font-size: 22px; font-weight: 400; line-height: 1.35; }
 .dtitle h3 b { font-weight: 800; white-space: nowrap; margin-left: 4px; }
@@ -534,7 +537,7 @@ body[data-route="depts"] .wall { margin-top: 14px; }
   .sheet { width: 100%; border-radius: 28px 28px 0 0; max-height: 92dvh; padding: 18px 18px calc(20px + var(--safe-b)); }
   .grab { display: block; width: 44px; height: 5px; border-radius: 9px; background: var(--line); margin: -6px auto 12px; }
   .sheet:has(.dpic) .grab { display: none; }
-  .dpic { margin: -18px -18px 14px; border-radius: 28px 28px 0 0; }
+  .dclose { right: 28px; top: 28px; }
   .roles { grid-template-columns: 1fr; }
   .buyrow { grid-template-columns: 136px 1fr; }
 }

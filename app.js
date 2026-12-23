@@ -769,8 +769,16 @@
         });
       });
       act('o-cancel', (b) => {
-        const reason = prompt('เหตุผลที่ยกเลิก (ไม่บังคับ)', '');
-        if (reason === null) return;
+        // ยืนยันในหน้าเอง ไม่ใช้ prompt/confirm เพราะเบราว์เซอร์บล็อกเมื่อเว็บถูกเปิดในกรอบของ all.bestbest.work
+        let why = $('#cancel-why', root);
+        if (!why) {
+          const box = b.closest('.sheet-actions');
+          box.insertAdjacentHTML('beforebegin', '<label class="field"><span>เหตุผลที่ยกเลิก (ไม่บังคับ)</span><input id="cancel-why" placeholder="เช่น สั่งผิด / ไม่ใช้แล้ว" maxlength="120"></label>');
+          b.innerHTML = `${I.x}ยืนยันยกเลิก`;
+          why = $('#cancel-why', root); why.focus();
+          return;
+        }
+        const reason = why.value.trim();
         const by = ($('#handler', root) && $('#handler', root).value.trim()) || me() || 'ไม่ระบุ';
         busy(b, 'กำลังยกเลิก…', async () => {
           apply(await api().cancel({ no: o.no, by, reason }));
@@ -846,6 +854,15 @@
     });
   }
 
+  // กดสองครั้งเพื่อยืนยัน (แทน confirm ที่ใช้ในกรอบข้ามโดเมนไม่ได้)
+  function armed(btn, text) {
+    if (btn.dataset.armed) return true;
+    const old = btn.innerHTML;
+    btn.dataset.armed = '1'; btn.textContent = text;
+    setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.innerHTML = old; } }, 4000);
+    return false;
+  }
+
   // ================= toast =================
   let toastTimer;
   function toast(msg, err) {
@@ -891,14 +908,16 @@
       case 'profile': return openProfile();
       case 'retry': return refresh();
       case 'add': return openAdd(ds.dept);
-      case 'clearcart': if (confirm('ล้างของทั้งหมดในตะกร้า?')) { S.cart = {}; store.set('cart', {}); render(); } return;
+      case 'clearcart': if (armed(t, 'กดอีกครั้งเพื่อล้าง')) { S.cart = {}; store.set('cart', {}); render(); } return;
       case 'copybuy': {
         const list = toBuy();
         const txt = `รายการสั่งซื้อ ${CFG.BRAND || ''} (${dShort.format(new Date())})\n` + list.map((x, i) => `${i + 1}. ${label(x.it)} — ${x.suggest} ${x.it.unit}`).join('\n');
-        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('คัดลอกแล้ว วางใน LINE ได้เลย'), () => { prompt('คัดลอกข้อความนี้', txt); });
+        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('คัดลอกแล้ว วางใน LINE ได้เลย'), () => {
+          openSheet(`${head('คัดลอกรายการสั่งซื้อ', 'กดค้างที่ข้อความเพื่อคัดลอก')}<label class="field"><textarea readonly style="height:240px">${esc(txt)}</textarea></label>`, (root) => $('textarea', root).select());
+        });
         return;
       }
-      case 'reset-demo': if (confirm('ล้างข้อมูลทดลองทั้งหมดในเครื่องนี้?')) { store.set('demo', null); closeSheet(); refresh(); } return;
+      case 'reset-demo': if (armed(t, 'กดอีกครั้งเพื่อล้างข้อมูลทดลอง')) { store.set('demo', null); closeSheet(); refresh(); } return;
     }
   });
   document.addEventListener('change', (e) => {

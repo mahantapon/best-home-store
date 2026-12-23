@@ -50,7 +50,7 @@
     repeat: sv('<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>'),
   };
   I.new = I.in;
-  const LOGO = window.BH_LOGO;
+  const LOGO = window.BH_LOGO, TOOLS = window.BH_TOOLS;
   const DICON = {
     drop: sv('<path d="M12 3s6.5 6.6 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 9.6 12 3 12 3z"/><path d="M9 14.5a3 3 0 0 0 3 3"/>'),
     bolt: sv('<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/>'),
@@ -70,14 +70,16 @@
     'แคลมป์ & กิ๊บ': '<circle cx="12" cy="12.5" r="5"/><path d="M3 12.5h4M17 12.5h4M3 10v5M21 10v5"/>',
     'ฝาครอบ': '<path d="M3 12h9"/><path d="M12 7h5a4 4 0 0 1 4 4v2a4 4 0 0 1-4 4h-5z"/>',
   };
-  const deptOf = (key) => DEPTS.find((d) => d.key === key) || { key, color: '#2C3E50', tint: '#F5F3EF', icon: 'box', desc: '' };
+  const deptOf = (key) => DEPTS.find((d) => d.key === key) || { key, color: '#2C3E50', tint: '#F4F6F8', icon: 'box', desc: '' };
   const deptIcon = (key) => DICON[deptOf(key).icon] || I.box;
   const catIcon = (cat, dept) => (CICON[cat] ? sv(CICON[cat]) : deptIcon(dept));
   const tint = (dept) => { const d = deptOf(dept); return `--c:${d.color};--t:${d.tint}`; };
   const SEED_IMG = Object.fromEntries(SEED.filter((s) => s.img).map((s) => [s.id, s.img]));
   const imgFor = (it) => (it && (it.img || SEED_IMG[it.id])) || '';
-  const pic = (it, eager) => {
-    const src = imgFor(it);
+  // รูปย่อใช้รูปตัดพื้นหลัง (images/cut) ส่วนหน้ารายละเอียดใช้รูปถ่ายจริงเต็มใบ
+  const cutFor = (src) => src.replace(/^images\/(P\d+)\.jpg$/, 'images/cut/$1.webp');
+  const pic = (it, eager, full) => {
+    const src = full ? imgFor(it) : cutFor(imgFor(it));
     return src ? `<img src="${esc(src)}" alt="" ${eager ? '' : 'loading="lazy" '}decoding="async">` : catIcon(it && it.cat, it && it.dept);
   };
   const sizeHTML = (s) => esc(s).replace(/ ลด /g, '<span class="lo">ลด</span>');
@@ -253,7 +255,7 @@
   const go = (h) => { if (location.hash !== h) location.hash = h; else render(); };
 
   // ================= chrome (sidebar, topbar, tabs, cartbar) =================
-  let lastBoxes = null; // จำนวนกล่องในโลโก้รอบก่อน ใช้รู้ว่ากล่องไหนเพิ่งเพิ่ม
+  let lastCart = null; // จำนวนในตะกร้ารอบก่อน — เพิ่มเมื่อไหร่น็อตในโลโก้หมุน
   function renderChrome() {
     const r = route();
     const pend = isOffice() ? pendingOrders().length : myOrders().filter((o) => o.status === 'pending').length;
@@ -269,11 +271,11 @@
     // ตอนยังโหลดไม่เสร็จให้โชว์เป็นรายการเดียว จะได้ไม่กระโดดย้ายกลุ่ม
     const ready = S.loaded ? DEPTS.filter((d) => itemsIn(d.key).length) : DEPTS;
     const soon = S.loaded ? DEPTS.filter((d) => !itemsIn(d.key).length) : [];
-    const deptLinks = ready.map(deptLink).join('') + (soon.length ? `<div class="nav-label">เร็ว ๆ นี้</div>${soon.map(deptLink).join('')}` : '');
-    const boxes = Math.min(3, 1 + nCart), dropFrom = lastBoxes != null && boxes > lastBoxes ? lastBoxes : null;
-    lastBoxes = boxes;
+    const deptLinks = ready.map(deptLink).join('') + (soon.length ? nav('#/depts', I.grid, 'หมวดทั้งหมด', r.name === 'depts') : '');
+    const pcs = cartPcs(), spin = lastCart != null && pcs > lastCart;
+    lastCart = pcs;
     $('#side').innerHTML = `
-      <a class="brand" href="#/" title="${esc(CFG.STORE_NAME || '')}">${LOGO.logo(boxes, dropFrom)}<div><b class="wordmark">${esc(CFG.BRAND || 'best home')}</b><span>${esc(CFG.APP_NAME || 'คลังสินค้า')}</span></div></a>
+      <a class="brand" href="#/" title="${esc(CFG.STORE_NAME || '')}">${LOGO.logo(spin)}<div><b class="wordmark">${esc(CFG.BRAND || 'best home')}</b><span>${esc(CFG.APP_NAME || 'คลังสินค้า')}</span></div></a>
       ${nav('#/', I.home, 'หน้าแรก', r.name === 'home')}
       ${nav('#/cart', I.cart, 'ตะกร้า', r.name === 'cart', cnt(nCart))}
       ${nav('#/orders', I.list, isOffice() ? 'ใบเบิกทั้งหมด' : 'ใบเบิกของฉัน', r.name === 'orders', cnt(pend, isOffice()))}
@@ -288,7 +290,7 @@
         ${I.right}
       </button>`;
 
-    $('#mbrand').innerHTML = LOGO.logo(boxes, dropFrom);
+    $('#mbrand').innerHTML = LOGO.logo(spin);
     $('#topcart').innerHTML = `${I.cart}<span>ตะกร้า</span><span class="n">${nCart || ''}</span>`;
 
     const tab = (href, icon, text, active, badge) => `<a class="tab ${active ? 'active' : ''}" href="${href}">${icon}<span>${text}</span>${badge ? `<span class="badge">${badge}</span>` : ''}</a>`;
@@ -341,7 +343,7 @@
       <div class="pfoot">${q ? qtyCtl(it.id, q) : `<button class="add" data-addcart="${esc(it.id)}">${I.plus}ใส่ตะกร้า</button>`}</div>
     </article>`;
   }
-  const emptyBox = (icon, title, sub, extra = '') => `<div class="empty"><div class="ei">${icon}</div><b>${title}</b>${sub ? `<div>${sub}</div>` : ''}${extra}</div>`;
+  const emptyBox = (icon, title, sub, extra = '') => `<div class="empty">${icon ? `<div class="ei">${icon}</div>` : ''}<b>${title}</b>${sub ? `<div>${sub}</div>` : ''}${extra}</div>`;
   const skeleton = (n = 8) => `<div class="grid">${Array.from({ length: n }, () => '<div class="skel"></div>').join('')}</div>`;
 
   // ================= pages =================
@@ -378,7 +380,11 @@
     return { list: ranked.concat(rest).slice(0, 12), real: ranked.length > 0 };
   }
 
-  const soonChips = (arr) => `<div class="soon-row">${arr.map((d) => `<a class="soon-chip" href="#/d/${enc(d.key)}">${deptIcon(d.key)}${esc(d.key)}</a>`).join('')}</div>`;
+  // ราวเครื่องมือ = ทางเข้าหมวดวัสดุทั้ง 8 หมวด
+  const toolWall = () => `<nav class="wall" aria-label="หมวดวัสดุ">${DEPTS.map((d) => {
+    const n = itemsIn(d.key).length;
+    return `<a class="tool ${S.loaded && !n ? 'soon' : ''}" data-tool="${d.icon}" draggable="false" href="#/d/${enc(d.key)}">${TOOLS.art(d.icon)}<b>${esc(d.key)}</b><small>${!S.loaded ? '&nbsp;' : n ? `${n} รายการ` : 'เร็ว ๆ นี้'}</small></a>`;
+  }).join('')}</nav>`;
 
   // แถวเลือกตามชนิดของหมวดที่มีของแล้ว (รูปจริง 1 รูปต่อชนิด)
   function catRow(d) {
@@ -388,12 +394,11 @@
       <div class="sec-head"><h2>${esc(d.key)}</h2><a href="#/d/${enc(d.key)}">ดูทั้งหมด ${arr.length} รายการ</a></div>
       <div class="cats" style="${tint(d.key)}">${cats.map((c) => {
         const list = arr.filter((i) => i.cat === c);
-        const it = list.find((i) => imgFor(i) && i.name === c) || list.find(imgFor) || list[0];
+        const it = list.find((i) => i.id === (CFG.COVERS || {})[c]) || list.find((i) => imgFor(i) && i.name === c) || list.find(imgFor) || list[0];
         return `<a class="cat" href="#/d/${enc(d.key)}/${enc(c)}"><span class="cimg">${pic(it, true)}</span><b>${esc(c)}</b><small>${list.length} รายการ</small></a>`;
       }).join('')}</div></section>`;
   }
 
-  let sceneShown = false; // เล่นแอนิเมชันวางกล่องครั้งเดียวต่อการเปิดเว็บ
   function pageHome() {
     setTitle('หน้าแรก');
     $('#ttl').innerHTML = `<div class="crumb"><span>${esc(dateFmt.format(new Date()))}</span></div><h1>สวัสดี${me() ? ` ${esc(me())}` : 'ครับ'}</h1>`;
@@ -409,33 +414,25 @@
       : stat('#/orders', minePend, 'ใบเบิกของฉันที่รอจัด', true) + stat('#/cart', cartCount(), 'รายการในตะกร้า') + stat('#/depts', S.items.filter((i) => i.qty > 0).length, 'รายการพร้อมเบิก');
 
     const hero = `<section class="hero">
-        <div class="hero-t">
-          <h2>วันนี้ต้องใช้<br>วัสดุอะไร</h2>
-          <label class="hero-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="heroq" type="search" inputmode="search" placeholder="ค้นหา เช่น ข้องอ 1/2, สามทาง" autocomplete="off" aria-label="ค้นหาสินค้า"></label>
-        </div>
-        ${LOGO.scene(S.loaded && !sceneShown)}
+        <h2>วันนี้ต้องใช้อะไร</h2>
+        <label class="hero-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="heroq" type="search" inputmode="search" placeholder="ค้นหา เช่น ข้องอ 1/2, สามทาง" autocomplete="off" aria-label="ค้นหาสินค้า"></label>
       </section>
+      ${toolWall()}
       <nav class="stats" aria-label="สรุปวันนี้">${stats}</nav>`;
-    if (S.loaded) sceneShown = true;
     if (!S.loaded) return `${hero}<section class="sec"><div class="skel" style="min-height:180px"></div></section>`;
 
     const recent = (office ? pend : mine).slice(0, 3);
     const pop = popular();
-    const soon = DEPTS.filter((d) => !itemsIn(d.key).length);
     return `${hero}
       ${recent.length ? `<section class="sec"><div class="sec-head"><h2>${office ? 'ใบเบิกรอจัด' : 'ใบเบิกล่าสุดของฉัน'}</h2><a href="#/orders">ดูทั้งหมด</a></div><div class="orders">${recent.map(orderCard).join('')}</div></section>` : ''}
       ${DEPTS.filter((d) => itemsIn(d.key).length).map(catRow).join('')}
-      ${pop.list.length ? `<section class="sec"><div class="sec-head"><h2>${pop.real ? 'เบิกบ่อย' : 'สินค้าแนะนำ'}</h2></div><div class="frow">${pop.list.slice(0, 10).map(prodHTML).join('')}</div></section>` : ''}
-      ${soon.length ? `<section class="sec"><div class="sec-head"><h2>หมวดที่กำลังจะเพิ่ม</h2></div>${soonChips(soon)}</section>` : ''}`;
+      ${pop.list.length ? `<section class="sec"><div class="sec-head"><h2>${pop.real ? 'เบิกบ่อย' : 'สินค้าแนะนำ'}</h2></div><div class="frow">${pop.list.slice(0, 10).map(prodHTML).join('')}</div></section>` : ''}`;
   }
 
   function pageDepts() {
     setTitle('หมวดสินค้า', [[CFG.APP_NAME || 'คลังสินค้า', '#/']]);
-    if (!S.loaded) return skeleton(2);
-    const soon = DEPTS.filter((d) => !itemsIn(d.key).length);
-    return DEPTS.filter((d) => itemsIn(d.key).length).map(catRow).join('')
-      + (soon.length ? `<section class="sec"><div class="sec-head"><h2>หมวดที่กำลังจะเพิ่ม</h2></div>${soonChips(soon)}</section>` : '');
+    return toolWall() + (S.loaded ? DEPTS.filter((d) => itemsIn(d.key).length).map(catRow).join('') : skeleton(4));
   }
 
   function pageDept(r) {
@@ -445,11 +442,9 @@
     const arr = itemsIn(d.key);
     const cats = [...new Map(arr.map((i) => [i.cat, 0])).keys()];
     const low = arr.filter((i) => statusOf(i) !== 'ok').length;
-    const hero = `<div class="dept-hero" style="${tint(d.key)}"><span class="di">${deptIcon(d.key)}</span>
-      <div><h2>${esc(d.key)}</h2><p>${esc(d.desc || '')}</p></div>
-      ${arr.length ? `<div class="stats"><div><b>${arr.length}</b><span>รายการ</span></div><div><b>${fmt(arr.reduce((a, b) => a + b.qty, 0))}</b><span>ชิ้นในคลัง</span></div><div><b>${low}</b><span>ใกล้หมด</span></div></div>` : ''}</div>`;
+    const hero = `<p class="dept-sum">${esc(d.desc || '')}${arr.length ? `<span><b>${fmt(arr.reduce((a, b) => a + b.qty, 0))}</b> ชิ้นในคลัง</span><span><b>${low}</b> รายการใกล้หมด</span>` : ''}</p>`;
     if (!arr.length) {
-      return hero + emptyBox(deptIcon(d.key), 'ยังไม่มีสินค้าในหมวดนี้', 'ออฟฟิศเพิ่มสินค้าได้จากปุ่มด้านล่าง หรือเพิ่มแถวในชีตแท็บ "คลัง"',
+      return `${hero}<nav class="wall lone">${`<a class="tool" data-tool="${d.icon}" draggable="false" href="#/depts" aria-label="ดูหมวดทั้งหมด">${TOOLS.art(d.icon)}</a>`}</nav>` + emptyBox('', 'ยังไม่มีสินค้าในหมวดนี้', 'ออฟฟิศเพิ่มสินค้าได้จากปุ่มด้านล่าง หรือเพิ่มแถวในชีตแท็บ "คลัง"',
         isOffice() ? `<div style="margin-top:16px"><button class="btn dark" data-act="add" data-dept="${esc(d.key)}">${I.plus}เพิ่มสินค้าในหมวดนี้</button></div>` : '');
     }
     const chip = (key, text, icon, n) => `<a class="chip ${r.cat === key ? 'active' : ''} ${icon ? '' : 'noicon'}" style="--c:${d.color}" href="#/d/${enc(d.key)}${key ? '/' + enc(key) : ''}">${icon ? `<i>${icon}</i>` : ''}${esc(text)} <em>${n}</em></a>`;
@@ -623,6 +618,7 @@
   }
 
   function wirePage(r) {
+    TOOLS.mount($('#page .wall'));
     if (r.name === 'cart') {
       const f = $('#f-order'); if (!f) return;
       f.addEventListener('submit', async (e) => {
@@ -673,7 +669,7 @@
     const inCart = S.cart[id] || 0;
     const free = it.qty - (dm[id] || 0);
     const logs = S.log.filter((l) => l.id === id).slice(0, 3);
-    openSheet(`<div class="dpic" style="${tint(it.dept)}">${pic(it, true)}${stockBadge(it)}<button class="x" data-close aria-label="ปิด">${I.x}</button></div>
+    openSheet(`<div class="dpic" style="${tint(it.dept)}">${pic(it, true, true)}${stockBadge(it)}<button class="x" data-close aria-label="ปิด">${I.x}</button></div>
       <div class="dtitle"><div class="pcat">${esc(it.dept)} · ${esc(it.cat)} · รหัส ${esc(it.id)}</div><h3>${esc(it.name)} ${it.size ? `<span class="psize" style="vertical-align:3px">${sizeHTML(it.size)}</span>` : ''}</h3></div>
       <div class="facts"><div><b>${fmt(it.qty)}</b><span>คงเหลือ (${esc(it.unit)})</span></div><div><b>${fmt(dm[id] || 0)}</b><span>ติดใบเบิกรอจัด</span></div><div><b>${fmt(Math.max(0, free))}</b><span>พร้อมเบิก</span></div></div>
       <div class="buyrow">${qtyCtl('__d', inCart || 1, 'light')}<button class="btn dark" data-act="d-add">${I.cart}${inCart ? 'อัปเดตตะกร้า' : 'ใส่ตะกร้า'}</button></div>

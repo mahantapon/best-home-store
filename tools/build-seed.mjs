@@ -6,15 +6,16 @@ import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const raw = JSON.parse(readFileSync(join(root, 'data/seed.json'), 'utf8'));
-const items = raw.map(([cat, name, size, qty], i) => {
+const items = raw.map(([cat, name, size, qty, more = {}], i) => {
   const id = 'P' + String(i + 1).padStart(2, '0');
   const img = existsSync(join(root, `images/${id}.jpg`)) ? `images/${id}.jpg` : '';
-  return { id, dept: 'ประปา', cat, name, size, qty, unit: 'ชิ้น', min: 1, loc: 'Office ตลิ่งชัน', img };
+  const { dept = 'ประปา', unit = 'ชิ้น', min = 1, loc = 'Office ตลิ่งชัน' } = more; // more.no = ลำดับในแท็บ "สโตร์ ตลิ่งชัน"
+  return { id, dept, cat, name, size, qty, unit, min, loc, img };
 });
 const lit = JSON.stringify(items, null, 2);
 
 writeFileSync(join(root, 'data/seed.js'),
-  `// สร้างอัตโนมัติจาก data/seed.json — แท็บ "ประปา สโตร์ ตลิ่งชัน" ในชีต วัสดุ\nwindow.STOCK_SEED = ${lit};\n`);
+  `// สร้างอัตโนมัติจาก data/seed.json — แท็บ "ประปา สโตร์ ตลิ่งชัน" (P01–P42) และ "สโตร์ ตลิ่งชัน" ข้อ 49–91 (P43–P85) ในชีต วัสดุ\nwindow.STOCK_SEED = ${lit};\n`);
 
 const gsPath = join(root, 'apps-script/Code.gs');
 const gs = readFileSync(gsPath, 'utf8');

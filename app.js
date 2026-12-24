@@ -343,7 +343,7 @@
       <div class="pthumb"><button class="pimg" data-open="${esc(it.id)}" aria-label="ดู ${full}">${pic(it)}</button>
         ${q ? qtyCtl(it.id, q, 'on') : `<button class="add" data-addcart="${esc(it.id)}" aria-label="ใส่ตะกร้า ${full}" title="ใส่ตะกร้า">${I.plus}</button>`}</div>
       <button class="pbody" data-open="${esc(it.id)}" tabindex="-1">
-        <span class="pline"><b>${it.size ? sizeHTML(it.size) : esc(it.name)}</b>${stockTxt(it)}</span>
+        <span class="pline"><b${it.size ? '' : ' class="nm"'}>${it.size ? sizeHTML(it.size) : esc(it.name)}</b>${stockTxt(it)}</span>
         ${it.size ? `<span class="pname">${esc(it.name)}</span>` : ''}
       </button>
     </article>`;
@@ -448,7 +448,9 @@
     setTitle(d.key);
     if (!S.loaded) return skeleton();
     const arr = itemsIn(d.key);
-    const cats = [...new Map(arr.map((i) => [i.cat, 0])).keys()];
+    // หมวดย่อยที่มีของน้อยไปอยู่ท้าย แล้ววางข้างกันในแถวเดียว
+    const nOf = (c) => arr.filter((i) => i.cat === c).length;
+    const cats = [...new Set(arr.map((i) => i.cat))].sort((a, b) => Math.min(3, nOf(b)) - Math.min(3, nOf(a)));
     if (!arr.length) {
       return `<p class="dept-sum">${esc(d.desc || '')}</p><nav class="wall lone">${`<a class="tool" data-tool="${d.icon}" draggable="false" href="#/depts" aria-label="ดูหมวดทั้งหมด">${TOOLS.art(d.icon)}</a>`}</nav>` + emptyBox('', 'ยังไม่มีสินค้าในหมวดนี้', 'ออฟฟิศเพิ่มสินค้าได้จากปุ่มด้านล่าง หรือเพิ่มแถวในชีตแท็บ "คลัง"',
         isOffice() ? `<div style="margin-top:16px"><button class="btn dark" data-act="add" data-dept="${esc(d.key)}">${I.plus}เพิ่มสินค้าในหมวดนี้</button></div>` : '');
@@ -460,11 +462,13 @@
     };
     const head = (title, n, extra = '') => `<div class="list-head"><h2>${esc(title)}</h2><small>${n} รายการ</small>${extra}</div>`;
     const add = isOffice() ? `<button class="add-btn" data-act="add" data-dept="${esc(d.key)}">${I.plus}เพิ่มสินค้า</button>` : '';
-    const body = (r.cat ? [r.cat] : cats).map((c, k) => {
+    const show = r.cat ? [r.cat] : cats;
+    const lone = !r.cat && nOf(show[0]) < 3; // หมวดย่อยแรกแคบ ปุ่มเพิ่มสินค้าแยกไปอยู่แถวบน
+    const body = (lone && add ? `<div class="list-tools">${add}</div>` : '') + show.map((c, k) => {
       const list = arr.filter((i) => i.cat === c);
-      return `<section class="list">${head(c, list.length, k ? '' : add)}<div class="grid">${list.map(prodHTML).join('')}</div></section>`;
+      return `<section class="list ${!r.cat && list.length < 3 ? 'n' + list.length : ''}">${head(c, list.length, k || lone ? '' : add)}<div class="grid">${list.map(prodHTML).join('')}</div></section>`;
     }).join('');
-    return `<nav class="types" aria-label="ชนิดสินค้า">${tab('', 'ทั้งหมด')}${cats.map((c) => tab(c, c)).join('')}<span class="type-ind" aria-hidden="true"></span></nav>${body}`;
+    return `<nav class="types" aria-label="ชนิดสินค้า">${tab('', 'ทั้งหมด')}${cats.map((c) => tab(c, c)).join('')}<span class="type-ind" aria-hidden="true"></span></nav><div class="lists">${body}</div>`;
   }
 
   function pageSearch() {
@@ -721,7 +725,7 @@
     const photo = src ? `<button class="dphoto" data-act="d-zoom" aria-label="ดูรูปเต็มจอ" style="--ar:${(window.PHOTO_AR || {})[(src.match(/^images\/(P\d+)\.jpg$/) || [])[1]] || 1};background-image:url('${esc(encodeURI(src))}')"><img src="${esc(fullFor(src))}" alt="${esc(label(it))}"></button>` : pic(it);
     openSheet(`<button class="x dclose" data-close aria-label="ปิด">${I.x}</button><div class="dpic" style="${tint(it.dept)}">${photo}</div>
       <div class="dinfo"><div class="dtitle"><h3>${esc(it.name)} ${it.size ? `<b>${sizeHTML(it.size)}</b>` : ''}</h3>
-        <p>${it.qty > 0 ? `มี ${fmt(it.qty)} ${esc(it.unit)}` : 'ของหมด'}${dm[id] ? ` · ติดใบเบิกรอจัด ${fmt(dm[id])} · พร้อมเบิก ${fmt(Math.max(0, free))}` : ''}<span>รหัส ${esc(it.id)}</span></p></div>
+        <p>${it.qty > 0 ? `มี ${fmt(it.qty)} ${esc(it.unit)}` : 'ของหมด'}${dm[id] ? ` · ติดใบเบิกรอจัด ${fmt(dm[id])} · พร้อมเบิก ${fmt(Math.max(0, free))}` : ''}<span>${it.loc ? `เก็บที่ ${esc(it.loc)} · ` : ''}รหัส ${esc(it.id)}</span></p></div>
       <div class="buyrow">${qtyCtl('__d', inCart || 1, 'light')}<button class="btn dark" data-act="d-add">${I.cart}${inCart ? 'อัปเดตตะกร้า' : 'ใส่ตะกร้า'}</button></div>
       ${free <= 0 ? `<div class="note-box">${I.info}<span>ของในคลังไม่พอ — ยังสั่งได้ ใบเบิกจะไปถึงออฟฟิศเพื่อจัดซื้อเพิ่ม</span></div>` : ''}
       ${isOffice() ? `<div class="office-box"><h4>สำหรับออฟฟิศ</h4>
@@ -802,7 +806,7 @@
       const stock = it ? it.qty : 0;
       const g = given ? given[l.id] ?? 0 : null;
       let small;
-      if (canFulfill) small = stock >= l.qty ? `<small>คลังมี ${fmt(stock)}</small>` : `<small class="short">คลังมี ${fmt(stock)} · ขาด ${fmt(l.qty - stock)}</small>`;
+      if (canFulfill) small = stock >= l.qty ? `<small>คลังมี ${fmt(stock)}${it && it.loc ? ` · ${esc(it.loc)}` : ''}</small>` : `<small class="short">คลังมี ${fmt(stock)} · ขาด ${fmt(l.qty - stock)}</small>`;
       else if (g != null) small = g >= l.qty ? '<small>จ่ายครบ</small>' : `<small class="short">จ่าย ${fmt(g)} จาก ${fmt(l.qty)}</small>`;
       else small = `<small>${esc(l.unit || '')}</small>`;
       const right = canFulfill

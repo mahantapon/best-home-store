@@ -250,8 +250,10 @@ body[data-route="depts"] .wall { margin-top: 14px; }
 .pline b.nm { font-size: 15px; font-weight: 700; line-height: 1.4; }
 .lo { font-weight: 400; color: var(--muted); font-size: 13px; margin: 0 5px; }
 .pname { display: block; margin-top: 1px; font-size: 14px; line-height: 1.45; color: var(--ink-2); }
-.stock { flex: none; font-size: 13.5px; color: var(--muted); white-space: nowrap; }
-.stock.warn { color: var(--warn); font-weight: 700; } .stock.bad { color: var(--bad); font-weight: 700; }
+.stock { display: inline-flex; align-items: baseline; gap: 5px; margin-bottom: 7px; padding: 3px 11px; border-radius: 999px; background: var(--ok-soft); color: #0f6544; font-size: 14px; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.stock b { font-size: 18px; font-weight: 800; line-height: 1.25; }
+.stock.warn { background: var(--warn-soft); color: #8a5200; } .stock.bad { background: var(--bad-soft); color: #b3282d; }
+.dtitle .stock { margin: 10px 0 2px; padding: 5px 15px; font-size: 16px; } .dtitle .stock b { font-size: 22px; }
 .add { position: absolute; right: 10px; bottom: 10px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #fff; color: var(--ink); display: grid; place-items: center; box-shadow: 0 2px 8px rgba(44, 62, 80, .12); transition: background .15s, transform .15s; }
 .add svg { width: 20px; height: 20px; stroke-width: 2.3; }
 .add:hover { background: var(--yellow); }

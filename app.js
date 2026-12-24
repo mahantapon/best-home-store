@@ -330,7 +330,7 @@
   // ================= product card =================
   function stockTxt(it) {
     const st = statusOf(it);
-    return `<span class="stock ${st}">${st === 'bad' ? 'หมด' : st === 'warn' ? `เหลือ ${fmt(it.qty)}` : `มี ${fmt(it.qty)}`}</span>`;
+    return `<span class="stock ${st}">${st === 'bad' ? 'ของหมด' : `เหลือ <b>${fmt(it.qty)}</b> ${esc(it.unit || 'ชิ้น')}`}</span>`;
   }
   function qtyCtl(id, q, cls = '') {
     return `<div class="qty ${cls}" data-id="${esc(id)}"><button data-cq="-1" aria-label="ลด">${I.minus}</button><input value="${q}" inputmode="numeric" data-cin aria-label="จำนวน"><button data-cq="1" aria-label="เพิ่ม">${I.plus}</button></div>`;
@@ -343,7 +343,8 @@
       <div class="pthumb"><button class="pimg" data-open="${esc(it.id)}" aria-label="ดู ${full}">${pic(it)}</button>
         ${q ? qtyCtl(it.id, q, 'on') : `<button class="add" data-addcart="${esc(it.id)}" aria-label="ใส่ตะกร้า ${full}" title="ใส่ตะกร้า">${I.plus}</button>`}</div>
       <button class="pbody" data-open="${esc(it.id)}" tabindex="-1">
-        <span class="pline"><b${it.size ? '' : ' class="nm"'}>${it.size ? sizeHTML(it.size) : esc(it.name)}</b>${stockTxt(it)}</span>
+        ${stockTxt(it)}
+        <span class="pline"><b${it.size ? '' : ' class="nm"'}>${it.size ? sizeHTML(it.size) : esc(it.name)}</b></span>
         ${it.size ? `<span class="pname">${esc(it.name)}</span>` : ''}
       </button>
     </article>`;
@@ -725,7 +726,8 @@
     const photo = src ? `<button class="dphoto" data-act="d-zoom" aria-label="ดูรูปเต็มจอ" style="--ar:${(window.PHOTO_AR || {})[(src.match(/^images\/(P\d+)\.jpg$/) || [])[1]] || 1};background-image:url('${esc(encodeURI(src))}')"><img src="${esc(fullFor(src))}" alt="${esc(label(it))}"></button>` : pic(it);
     openSheet(`<button class="x dclose" data-close aria-label="ปิด">${I.x}</button><div class="dpic" style="${tint(it.dept)}">${photo}</div>
       <div class="dinfo"><div class="dtitle"><h3>${esc(it.name)} ${it.size ? `<b>${sizeHTML(it.size)}</b>` : ''}</h3>
-        <p>${it.qty > 0 ? `มี ${fmt(it.qty)} ${esc(it.unit)}` : 'ของหมด'}${dm[id] ? ` · ติดใบเบิกรอจัด ${fmt(dm[id])} · พร้อมเบิก ${fmt(Math.max(0, free))}` : ''}<span>${it.loc ? `เก็บที่ ${esc(it.loc)} · ` : ''}รหัส ${esc(it.id)}</span></p></div>
+        ${stockTxt(it)}
+        <p>${dm[id] ? `ติดใบเบิกรอจัด ${fmt(dm[id])} · พร้อมเบิก ${fmt(Math.max(0, free))}` : ''}<span>${it.loc ? `เก็บที่ ${esc(it.loc)} · ` : ''}รหัส ${esc(it.id)}</span></p></div>
       <div class="buyrow">${qtyCtl('__d', inCart || 1, 'light')}<button class="btn dark" data-act="d-add">${I.cart}${inCart ? 'อัปเดตตะกร้า' : 'ใส่ตะกร้า'}</button></div>
       ${free <= 0 ? `<div class="note-box">${I.info}<span>ของในคลังไม่พอ — ยังสั่งได้ ใบเบิกจะไปถึงออฟฟิศเพื่อจัดซื้อเพิ่ม</span></div>` : ''}
       ${isOffice() ? `<div class="office-box"><h4>สำหรับออฟฟิศ</h4>

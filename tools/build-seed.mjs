@@ -15,7 +15,7 @@ const items = raw.map(([cat, name, size, qty, more = {}], i) => {
 const lit = JSON.stringify(items, null, 2);
 
 writeFileSync(join(root, 'data/seed.js'),
-  `// สร้างอัตโนมัติจาก data/seed.json — แท็บ "ประปา สโตร์ ตลิ่งชัน" (P01–P42) และ "สโตร์ ตลิ่งชัน" ข้อ 49–91 (P43–P85) ในชีต วัสดุ\nwindow.STOCK_SEED = ${lit};\n`);
+  `// สร้างอัตโนมัติจาก data/seed.json — แท็บ "ประปา สโตร์ ตลิ่งชัน" (P01–P42) และ "สโตร์ ตลิ่งชัน" ข้อ 49–104 (P43–P98) ในชีต วัสดุ\nwindow.STOCK_SEED = ${lit};\n`);
 
 const gsPath = join(root, 'apps-script/Code.gs');
 const gs = readFileSync(gsPath, 'utf8');
